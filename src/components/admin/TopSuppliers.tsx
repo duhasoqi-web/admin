@@ -38,7 +38,13 @@ const TopSuppliers = () => {
   useEffect(() => {
     const fetchSuppliers = async () => {
       try {
-        const res = await fetch("/api/Admin/top-suppliers");
+        const res = await fetch("/api/Admin/top-suppliers",{
+            headers: {
+      "Content-Type": "application/json",
+  Authorization: `Bearer ${localStorage.getItem("auth_token") ?? localStorage.getItem("token") ?? ""}`,
+            }
+      });
+    
         const data = await res.json();
         setSuppliers(data);
       } catch (error) {

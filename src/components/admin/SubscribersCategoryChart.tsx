@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import { Card } from "@/components/ui/card";
+import { adminApi } from "@/lib/api"; // تأكد من المسار الصحيح لملف الـ API
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -17,18 +18,23 @@ const COLORS = [
   "#a855f7", "#ef4444", "#14b8a6", "#fb923c",
 ];
 
+interface ClassificationData {
+  memberClassification: string;
+  count: number;
+}
+
 const SubscribersCategoryChart = () => {
-  const [data, setData] = useState<{ memberClassification: string; count: number }[]>([]);
+  const [data, setData] = useState<ClassificationData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch("/api/Admin/member-classifications");
-        const result = await res.json();
-        setData(result);
+        // استخدام الـ API المركزي الموحد
+        const result = await adminApi.getMemberClassifications();
+        setData(Array.isArray(result) ? result : []);
       } catch (error) {
-        console.error("Error fetching subscribers:", error);
+        console.error("Error fetching subscribers classification:", error);
       } finally {
         setLoading(false);
       }
@@ -38,7 +44,7 @@ const SubscribersCategoryChart = () => {
 
   const sortedData = [...data].sort((a, b) => b.count - a.count);
   const total = sortedData.reduce((a, b) => a + b.count, 0);
-  const topCategory = sortedData[0]?.memberClassification ?? "";
+  const topCategory = sortedData[0]?.memberClassification ?? "غير محدد";
 
   const chartData = {
     labels: sortedData.map(item => item.memberClassification),
@@ -86,7 +92,6 @@ const SubscribersCategoryChart = () => {
 
   return (
     <Card className="p-5 shadow-sm" dir="rtl">
-
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-bold text-foreground">المشتركون حسب الفئة</h3>
@@ -97,7 +102,7 @@ const SubscribersCategoryChart = () => {
         )}
       </div>
 
-      {/* Stats */}
+      {/* Stats Grid */}
       {!loading && total > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-4">
           {[
@@ -107,13 +112,13 @@ const SubscribersCategoryChart = () => {
           ].map((stat, i) => (
             <div key={i} className="bg-muted/40 border border-border rounded-xl p-3 text-center">
               <p className="text-xs text-muted-foreground mb-1">{stat.label}</p>
-              <p className="text-sm font-bold text-foreground">{stat.value}</p>
+              <p className="text-sm font-bold text-foreground truncate">{stat.value}</p>
             </div>
           ))}
         </div>
       )}
 
-      {/* Chart */}
+      {/* Chart Container */}
       <div style={{ height: `${Math.max(sortedData.length * 44, 280)}px` }}>
         {loading ? (
           <div className="h-full flex flex-col justify-center gap-2">
@@ -126,16 +131,16 @@ const SubscribersCategoryChart = () => {
           </div>
         ) : sortedData.length === 0 ? (
           <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-            لا يوجد بيانات
+            لا توجد بيانات متاحة
           </div>
         ) : (
           <Bar data={chartData} options={options} />
         )}
       </div>
 
-      {/* Legend */}
+      {/* Legend with Progress Indicator */}
       {!loading && sortedData.length > 0 && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2 border-t pt-4">
           {sortedData.map((item, i) => {
             const pct = total > 0 ? ((item.count / total) * 100).toFixed(1) : "0";
             return (
@@ -144,7 +149,7 @@ const SubscribersCategoryChart = () => {
                 <span className="text-xs text-foreground flex-1 truncate">{item.memberClassification}</span>
                 <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
                   <div
-                    className="h-full rounded-full"
+                    className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${pct}%`, backgroundColor: COLORS[i % COLORS.length] }}
                   />
                 </div>
@@ -154,7 +159,6 @@ const SubscribersCategoryChart = () => {
           })}
         </div>
       )}
-
     </Card>
   );
 };

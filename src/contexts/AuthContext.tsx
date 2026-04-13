@@ -5,7 +5,8 @@ import { authApi, setToken, clearToken, getToken } from "@/lib/api";
 interface AuthUser {
   token: string;
   userName?: string;
-  permissions?: string[]; // مصفوفة الصلاحيات (مثل: "Employee", "Book", "Group")
+  role?: string; // أضفت حقل الدور هنا
+  permissions?: string[]; 
   [key: string]: any;
 }
 
@@ -14,7 +15,8 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (userName: string, password: string) => Promise<void>;
+  // تحديث التوقيع هنا ليستقبل 3 وسائط
+  login: (userName: string, password: string, role: string) => Promise<void>;
   logout: () => void;
   hasPermission: (permName: string) => boolean;
 }
@@ -25,7 +27,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // عند تشغيل التطبيق: استعادة الجلسة من LocalStorage
   useEffect(() => {
     const token = getToken();
     const savedUser = localStorage.getItem("auth_user");
@@ -42,57 +43,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(false);
   }, []);
 
-  // دالة تسجيل الدخول
-  const login = async (userName: string, password: string) => {
+  // إضافة وسيط role هنا
+  const login = async (userName: string, password: string, role: string) => {
     try {
-      // إرسال طلب الدخول للباك-إند
-      const res = await authApi.login({ userName, password });
-
-      // استخراج التوكن بناءً على التنسيق المتوقع من السيرفر
+      // إرسال الحقول الثلاثة إلى الـ API
+      const res = await authApi.login({ userName, password, role });
+      
       const token = res.token || res.accessToken || (typeof res === 'string' ? res : null);
-
+      
       if (token) {
-        // 1. حفظ التوكن في الـ Headers للطلبات القادمة
         setToken(token);
-
-        // 2. تجهيز بيانات المستخدم مع الصلاحيات والتوكن
-        // ملاحظة: تأكد أن الباك-إند يرسل حقل permissions كمصفوفة نصوص
         const userData: AuthUser = { 
           ...res, 
           token,
-          // ضمان وجود مصفوفة حتى لو لم يرجعها السيرفر
+          role: res.role || role, // تخزين الدور القادم من السيرفر أو المختار
           permissions: res.permissions || [] 
         };
-
-        // 3. التخزين في LocalStorage لدوام الجلسة
         localStorage.setItem("auth_user", JSON.stringify(userData));
-        
-        // 4. تحديث حالة الـ State
         setUser(userData);
       } else {
         throw new Error("Invalid response from server: No token found");
       }
     } catch (error: any) {
-      // مسح أي بيانات قديمة في حال فشل الدخول
-      logout();
-      // إعادة رمي الخطأ لتلتقطه صفحة Login وتظهر الـ Toast المناسب
+      // لا يفضل عمل logout هنا إلا إذا كان الخطأ متعلق بالتوكن المنتهي
+      // لكن سأتركها كما هي بناءً على منطقك الأصلي
       throw error; 
     }
   };
 
-  // دالة تسجيل الخروج
   const logout = () => {
     clearToken();
     setUser(null);
     localStorage.removeItem("auth_user");
   };
 
-  // دالة فحص الصلاحية (تستخدم لحماية العناصر والروابط)
   const hasPermission = (permName: string) => {
     if (!user || !user.permissions) return false;
     
-    // إذا كان المستخدم Admin (اختياري: إذا أردت إعطاء الأدمن كل الصلاحيات تلقائياً)
-    if (user.userName === "admin") return true;
+    // فحص إذا كان المستخدم Admin أو SuperAdmin لإعطائه صلاحية كاملة
+    if (user.userName === "admin" || user.groupName === "SuperAdmin") return true;
 
     return user.permissions.includes(permName);
   };

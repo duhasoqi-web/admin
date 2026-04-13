@@ -11,6 +11,7 @@ import GrowthLineChart from "@/components/admin/GrowthLineChart";
 import LateBorrowsChart from "@/components/admin/LateBorrowChart";
 import TopBorrowersChart from "@/components/admin/TopBorrowChart";
 import BorrowsActivityChart from "@/components/admin/BorrowsActivityChart";
+import { adminApi } from "@/lib/api"; 
 
 const Index = () => {
   const [stats, setStats] = useState({
@@ -28,78 +29,51 @@ const Index = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-  let isMounted = true;
+    let isMounted = true;
 
-  const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+    // دالة مساعدة للتأخير (تفيد في تجنب الـ Rate Limit عند التحميل الأولي)
+    const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
 
-  const fetchWithRetry = async (url: string, retries = 2) => {
-    for (let i = 0; i < retries; i++) {
+    const fetchData = async () => {
+      if (!isMounted) return;
+      setLoading(true);
+
       try {
-        const res = await fetch(url);
+        // جلب إحصائيات البطاقات العلوية
+        const statsData = await adminApi.getCards();
+        
+        // تأخير بسيط جداً قبل الطلب الثاني لضمان استقرار الاستجابة من السيرفر
+        await delay(500); 
+        
+        // جلب إحصائيات الإيرادات
+        const incomeData = await adminApi.getIncomeCards();
 
-        if (res.status === 429) {
-          console.warn(`429 on ${url}... retrying`);
-          await delay(2000); // نهدأ شوي قبل إعادة المحاولة
-          continue;
+        if (isMounted) {
+          setStats(statsData ?? {
+            totalbooks: 0,
+            activeMembers: 0,
+            activeBorrows: 0,
+            lateBorrows: 0
+          });
+
+          setIncome(incomeData ?? {
+            subscriptionIncome: 0,
+            fineIncome: 0
+          });
         }
-
-        if (!res.ok) throw new Error("Request failed");
-
-        return await res.json();
-      } catch (err) {
-        if (i === retries - 1) throw err;
-        await delay(1500);
+      } catch (error) {
+        console.error("Dashboard Fetch Error:", error);
+      } finally {
+        if (isMounted) setLoading(false);
       }
-    }
-  };
+    };
 
-  const fetchData = async () => {
-    setLoading(true);
+    fetchData();
 
-    try {
-      const statsData = await fetchWithRetry("/api/Admin/cards", 2);
-      await delay(1000); 
-      const incomeData = await fetchWithRetry("/api/Admin/income-cards", 2);
-
-      if (isMounted) {
-        setStats(statsData ?? {
-          totalbooks: 0,
-          activeMembers: 0,
-          activeBorrows: 0,
-          lateBorrows: 0
-        });
-
-        setIncome(incomeData ?? {
-          subscriptionIncome: 0,
-          fineIncome: 0
-        });
-      }
-    } catch (error) {
-      console.error("Dashboard Fetch Error:", error);
-      if (isMounted) {
-        setStats({
-          totalbooks: 0,
-          activeMembers: 0,
-          activeBorrows: 0,
-          lateBorrows: 0
-        });
-
-        setIncome({
-          subscriptionIncome: 0,
-          fineIncome: 0
-        });
-      }
-    } finally {
-      if (isMounted) setLoading(false);
-    }
-  };
-
-  fetchData();
-
-  return () => {
-    isMounted = false;
-  };
-}, []);
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 md:px-8 py-6 space-y-10" dir="rtl">
@@ -122,11 +96,11 @@ const Index = () => {
           </div>
         </div>
 
-        {/* Stat Cards */}
+        {/* Stat Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <StatCard
             title="إجمالي الكتب"
-            value={loading ? "..." : `${stats.totalbooks}`}
+            value={loading ? "..." : stats.totalbooks.toLocaleString("ar-EG")}
             change="—"
             changeType="positive"
             icon={BookOpen}
@@ -134,7 +108,7 @@ const Index = () => {
           />
           <StatCard
             title="المشتركون النشطون"
-            value={loading ? "..." : `${stats.activeMembers}`}
+            value={loading ? "..." : stats.activeMembers.toLocaleString("ar-EG")}
             change="—"
             changeType="positive"
             icon={Users}
@@ -142,7 +116,7 @@ const Index = () => {
           />
           <StatCard
             title="الإعارات الحالية"
-            value={loading ? "..." : `${stats.activeBorrows}`}
+            value={loading ? "..." : stats.activeBorrows.toLocaleString("ar-EG")}
             change="—"
             changeType="positive"
             icon={BookMarked}
@@ -150,7 +124,7 @@ const Index = () => {
           />
           <StatCard
             title="كتب متأخرة الإرجاع"
-            value={loading ? "..." : `${stats.lateBorrows}`}
+            value={loading ? "..." : stats.lateBorrows.toLocaleString("ar-EG")}
             change="—"
             changeType="negative"
             icon={AlertTriangle}
@@ -168,7 +142,7 @@ const Index = () => {
             <RevenueCard 
               title="إيرادات الاشتراكات" 
               subtitle="إجمالي إيرادات هذا الشهر" 
-              value={loading ? "..." : `₪ ${income.subscriptionIncome}`} 
+              value={loading ? "..." : `₪ ${income.subscriptionIncome.toLocaleString("ar-EG")}`} 
               change="—" 
               icon={DollarSign} 
               iconBg="bg-green-500/10 text-green-500" 
@@ -176,7 +150,7 @@ const Index = () => {
             <RevenueCard 
               title="إيرادات المخالفات" 
               subtitle="غرامات التأخير" 
-              value={loading ? "..." : `₪ ${income.fineIncome}`} 
+              value={loading ? "..." : `₪ ${income.fineIncome.toLocaleString("ar-EG")}`} 
               change="—" 
               icon={AlertTriangle} 
               iconBg="bg-yellow-500/10 text-yellow-500" 
@@ -184,6 +158,8 @@ const Index = () => {
           </div>
         </section>
 
+        {/* Analysis Sections - المكونات بالأسفل تجلب بياناتها ذاتياً عبر adminApi */}
+        
         {/* Books Analysis */}
         <section className="space-y-4">
           <div className="flex items-center justify-end gap-2">
@@ -191,14 +167,14 @@ const Index = () => {
             <div className="w-1 h-6 bg-primary rounded-full" />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <DeweyPieChart />
             </div>
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <BooksLineChart />
             </div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
             <TopSuppliers />
           </div>
         </section>
@@ -210,14 +186,14 @@ const Index = () => {
             <div className="w-1 h-6 bg-primary rounded-full" />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <SubscribersRegionChart />
             </div>
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <SubscribersCategoryChart />
             </div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
             <GrowthLineChart />
           </div>
         </section>
@@ -229,14 +205,14 @@ const Index = () => {
             <div className="w-1 h-6 bg-primary rounded-full" />
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <LateBorrowsChart />
             </div>
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+            <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
               <TopBorrowersChart />
             </div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg hover:shadow-xl transition">
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-lg">
             <BorrowsActivityChart />
           </div>
         </section>

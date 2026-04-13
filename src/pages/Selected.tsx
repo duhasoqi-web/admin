@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { lookupApi } from "@/lib/api";
+import { lookupApi } from "@/lib/api"; 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";

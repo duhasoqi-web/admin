@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Doughnut } from "react-chartjs-2";
 import { Card } from "@/components/ui/card";
+import { adminApi } from "@/lib/api"
 import {
   Chart as ChartJS,
   ArcElement,
@@ -17,9 +18,8 @@ const LateBorrowsChart = () => {
   useEffect(() => {
     const fetchPercentage = async () => {
       try {
-        const res = await fetch("/api/Admin/late-borrows-percentage");
-        const data = await res.json();
-const late = typeof data === "number" ? data : data.latePercentage ?? 0;
+        const data = await adminApi.getLateBorrowsPercentage();
+        const late = typeof data === "number" ? data : data?.latePercentage ?? 0;
         setPercentage({ late, onTime: 100 - late });
       } catch (error) {
         console.error("Error fetching late borrows percentage:", error);
@@ -29,6 +29,7 @@ const late = typeof data === "number" ? data : data.latePercentage ?? 0;
     };
     fetchPercentage();
   }, []);
+
   const lateColor = percentage.late >= 50 ? "#f50000" : percentage.late >= 25 ? "#ffc35c" : "#bbc941";
   const lateLabel = percentage.late >= 50 ? "نسبة عالية" : percentage.late >= 25 ? "نسبة متوسطة" : "نسبة منخفضة";
 
@@ -57,7 +58,7 @@ const late = typeof data === "number" ? data : data.latePercentage ?? 0;
         padding: 10,
         cornerRadius: 8,
         callbacks: {
-        label: (ctx: any) => ` ${ctx.parsed.toFixed(2)}%`,
+          label: (ctx: any) => ` ${ctx.parsed.toFixed(2)}%`,
         }
       }
     }
@@ -66,7 +67,6 @@ const late = typeof data === "number" ? data : data.latePercentage ?? 0;
   return (
     <Card className="p-5 shadow-sm" dir="rtl">
 
-      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-bold text-foreground">نسبة الإعارات المتأخرة</h3>
         {!loading && (
@@ -81,25 +81,22 @@ const late = typeof data === "number" ? data : data.latePercentage ?? 0;
 
       {loading ? (
         <div className="flex flex-col items-center gap-4 py-4">
-          <div className="w-[160px] h-[160px] rounded-full bg-muted animate-pulse" />
+          <div className="w-[160px] h-[200px] rounded-full bg-muted animate-pulse" />
           <div className="w-32 h-4 bg-muted animate-pulse rounded-lg" />
         </div>
       ) : (
         <div className="flex flex-col items-center gap-4">
 
-          {/* Doughnut */}
           <div className="relative" style={{ width: 180, height: 300 }}>
             <Doughnut data={chartData} options={options} />
-            {/* نص في المنتصف */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-2xl font-black" style={{ color: lateColor }}>
-               {percentage.late.toFixed(2)}%
+                {percentage.late.toFixed(2)}%
               </span>
               <span className="text-xs text-muted-foreground mt-0.5">متأخرة</span>
             </div>
           </div>
 
-          {/* Stats */}
           <div className="w-full grid grid-cols-2 gap-3">
             <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
               <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: lateColor }} />
@@ -109,15 +106,16 @@ const late = typeof data === "number" ? data : data.latePercentage ?? 0;
               </div>
             </div>
             <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border">
-              <div className="w-3 h-3 rounded-full bg-gray-300 shrink-0" />
+              <div className="w-3 h-3 rounded-full bg-green-600 shrink-0" />
               <div>
                 <p className="text-xs text-muted-foreground">في الوقت</p>
-                <p className="text-base font-bold text-foreground">{percentage.late.toFixed(2)}%</p>
+                <p className="text-base font-bold text-foreground">{percentage.onTime.toFixed(2)}%</p>
               </div>
             </div>
           </div>
-          <div className="w-full space-y-1">
-            <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+
+          <div className="w-full space-y-1 mt-2">
+            <div className="w-full h-2 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-700"
                 style={{ width: `${percentage.late}%`, backgroundColor: lateColor }}

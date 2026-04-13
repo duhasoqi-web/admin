@@ -16,6 +16,7 @@ const navItems = [
   { title: "الموظفون", url: "/employees", icon: UserCog },
   { title: "محتوى الموقع", url: "/homepage", icon: Globe },
   { title: "ادارة القوائم المنسدلة", url: "/select", icon: ListChecks },
+ // { title: "طلبات الاشتراك المرفوضة", url: "/reject", icon: ListChecks },
 ];
 
 interface AppSidebarProps {

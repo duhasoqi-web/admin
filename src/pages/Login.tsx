@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
+import { BookOpen, Eye, EyeOff, Loader2, UserCircle } from "lucide-react"; // أضفت أيقونة جديدة
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,10 +9,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/contexts/ThemeProvider";
 import { Moon, Sun } from "lucide-react";
+// استيراد مكونات الـ Select من مكتبة UI الخاصة بك
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function Login() {
   const [userName, setUserName] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("Employee"); // القيمة الافتراضية بناءً على الـ Response الناجح
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
@@ -22,13 +31,17 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userName || !password) {
-      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول", variant: "destructive" });
+    
+    // التأكد من وجود الدور (Role) مع الحقول الأخرى
+    if (!userName || !password || !role) {
+      toast({ title: "خطأ", description: "يرجى ملء جميع الحقول واختيار الصلاحية", variant: "destructive" });
       return;
     }
+
     setIsLoading(true);
     try {
-      await login(userName, password);
+      // تمرير الـ role لدالة الـ login (تأكد من تحديث دالة login في AuthContext لتقبل 3 باراميترات)
+      await login(userName, password, role);
       toast({ title: "مرحباً", description: "تم تسجيل الدخول بنجاح" });
       navigate("/");
     } catch (err: any) {
@@ -43,7 +56,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative" dir="rtl">
       {/* Theme toggle */}
       <Button
         variant="ghost"
@@ -72,6 +85,7 @@ export default function Login() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* حقل اسم المستخدم */}
             <div className="space-y-2 text-right">
               <Label htmlFor="username" className="text-sm font-medium">اسم المستخدم</Label>
               <Input
@@ -93,7 +107,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="أدخل كلمة المرور"
-                  className="text-right h-11 pl-10"
+                  className="text-right h-11 pr-4 pl-10" // تعديل الـ padding ليتناسب مع أيقونة العين
                   autoComplete="current-password"
                 />
                 <button
@@ -106,10 +120,23 @@ export default function Login() {
               </div>
             </div>
 
+            <div className="space-y-2 text-right">
+              <Label htmlFor="role" className="text-sm font-medium">صلاحية الدخول</Label>
+              <Select value={role} onValueChange={setRole}>
+                <SelectTrigger className="h-11 text-right">
+                  <SelectValue placeholder="اختر الصلاحية" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Employee">موظف</SelectItem>
+               
+                </SelectContent>
+              </Select>
+            </div>
+
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 text-base font-semibold shadow-lg shadow-primary/25"
+              className="w-full h-11 text-base font-semibold shadow-lg shadow-primary/25 mt-4"
             >
               {isLoading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />

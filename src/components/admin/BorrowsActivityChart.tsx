@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Line } from "react-chartjs-2";
 import { Card } from "@/components/ui/card";
+import { adminApi } from "@/lib/api"
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -29,9 +30,9 @@ const BorrowsActivityChart = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch("/api/Admin/borrows-activity");
-        const result = await res.json();
-        setData(result);
+        // التعديل المطلوب: استخدام adminApi بدلاً من fetch اليدوي
+        const result = await adminApi.getBorrowsActivity();
+        setData(Array.isArray(result) ? result : []);
       } catch (error) {
         console.error("Error fetching borrows activity:", error);
       } finally {
@@ -58,7 +59,10 @@ const BorrowsActivityChart = () => {
         data: countsByMonth,
         borderColor: "hsl(225, 80%, 60%)",
         backgroundColor: (ctx: any) => {
-          const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, ctx.chart.height);
+          const chart = ctx.chart;
+          const {ctx: canvasCtx, chartArea} = chart;
+          if (!chartArea) return null;
+          const gradient = canvasCtx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
           gradient.addColorStop(0, "hsla(225, 80%, 60%, 0.35)");
           gradient.addColorStop(1, "hsla(225, 80%, 60%, 0.0)");
           return gradient;

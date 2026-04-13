@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import { Card } from "@/components/ui/card";
+import { adminApi } from "@/lib/api"; // تأكد من استيراد الـ API من ملفك
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -29,9 +30,9 @@ const TopBorrowersChart = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const res = await fetch("/api/Admin/top-borrowers");
-        const result = await res.json();
-        setData(result);
+        // استدعاء الـ API المركزي بدلاً من fetch اليدوي
+        const result = await adminApi.getTopBorrowers();
+        setData(Array.isArray(result) ? result : []);
       } catch (error) {
         console.error("Error fetching top borrowers:", error);
       } finally {
@@ -43,7 +44,7 @@ const TopBorrowersChart = () => {
 
   const sortedData = [...data].sort((a, b) => b.count - a.count);
   const total = sortedData.reduce((a, b) => a + b.count, 0);
-  const topBorrower = sortedData[0]?.memberName ?? "";
+  const topBorrower = sortedData[0]?.memberName ?? "غير متوفر";
   const avg = sortedData.length > 0 ? Math.round(total / sortedData.length) : 0;
 
   const chartData = {
@@ -92,7 +93,6 @@ const TopBorrowersChart = () => {
 
   return (
     <Card className="p-5 shadow-sm" dir="rtl">
-
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-bold text-foreground">أكثر المشتركين استعارة للكتب</h3>
@@ -139,9 +139,9 @@ const TopBorrowersChart = () => {
         )}
       </div>
 
-      {/* Legend */}
+      {/* Legend with Progress Bars */}
       {!loading && sortedData.length > 0 && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2 border-t pt-4">
           {sortedData.map((item, i) => {
             const pct = total > 0 ? ((item.count / total) * 100).toFixed(1) : "0";
             return (
@@ -153,7 +153,7 @@ const TopBorrowersChart = () => {
                 <span className="text-xs text-foreground flex-1 truncate">{item.memberName}</span>
                 <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
                   <div
-                    className="h-full rounded-full"
+                    className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${pct}%`, backgroundColor: COLORS[i % COLORS.length] }}
                   />
                 </div>
@@ -163,7 +163,6 @@ const TopBorrowersChart = () => {
           })}
         </div>
       )}
-
     </Card>
   );
 };

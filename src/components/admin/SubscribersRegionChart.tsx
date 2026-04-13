@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import { Card } from "@/components/ui/card";
+import { adminApi } from "@/lib/api"
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -24,9 +25,10 @@ const SubscribersRegionChart = () => {
   useEffect(() => {
     const fetchCities = async () => {
       try {
-        const res = await fetch("/api/Admin/members-by-city");
-        const result = await res.json();
-        setData(result);
+        // استخدام الـ API الجاهز بدلاً من fetch اليدوي
+        const result = await adminApi.getMembersByCity();
+        // تأكد من أن النتيجة مصفوفة قبل التحديث
+        setData(Array.isArray(result) ? result : []);
       } catch (error) {
         console.error("Error fetching cities:", error);
       } finally {
@@ -38,8 +40,10 @@ const SubscribersRegionChart = () => {
 
   const sortedData = [...data].sort((a, b) => b.count - a.count);
   const total = sortedData.reduce((a, b) => a + b.count, 0);
-  const topCity = sortedData[0]?.city ?? "";
+  const topCity = sortedData[0]?.city ?? "لا يوجد";
   const citiesCount = sortedData.length;
+
+  // ... باقي كود chartData و options يبقى كما هو دون تغيير ...
 
   const chartData = {
     labels: sortedData.map(item => item.city),
@@ -87,7 +91,6 @@ const SubscribersRegionChart = () => {
 
   return (
     <Card className="p-5 shadow-sm" dir="rtl">
-
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-base font-bold text-foreground">المشتركون حسب المحافظات</h3>
@@ -114,8 +117,8 @@ const SubscribersRegionChart = () => {
         </div>
       )}
 
-      {/* Chart */}
-      <div style={{ height: `${Math.max(sortedData.length * 44, 230)}px` }}>
+      {/* Chart Container */}
+      <div style={{ height: `${Math.max(sortedData.length * 44, 230)}px` }} className="relative">
         {loading ? (
           <div className="h-full flex flex-col justify-center gap-2">
             {[80, 60, 90, 50, 70].map((w, i) => (
@@ -127,16 +130,16 @@ const SubscribersRegionChart = () => {
           </div>
         ) : sortedData.length === 0 ? (
           <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-            لا يوجد بيانات
+            لا يوجد بيانات للعرض حالياً
           </div>
         ) : (
           <Bar data={chartData} options={options} />
         )}
       </div>
 
-      {/* Legend */}
+      {/* Progress Bars Legend */}
       {!loading && sortedData.length > 0 && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-2 border-t pt-4">
           {sortedData.map((item, i) => {
             const pct = total > 0 ? ((item.count / total) * 100).toFixed(1) : "0";
             return (
@@ -145,7 +148,7 @@ const SubscribersRegionChart = () => {
                 <span className="text-xs text-foreground flex-1 truncate">{item.city}</span>
                 <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
                   <div
-                    className="h-full rounded-full"
+                    className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${pct}%`, backgroundColor: COLORS[i % COLORS.length] }}
                   />
                 </div>
@@ -155,7 +158,6 @@ const SubscribersRegionChart = () => {
           })}
         </div>
       )}
-
     </Card>
   );
 };

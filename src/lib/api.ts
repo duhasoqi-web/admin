@@ -1,5 +1,7 @@
 const API_BASE = "http://mylibrary.tryasp.net/api";
 
+// --- إدارة التوكن والجلسة ---
+
 function getToken(): string | null {
   return localStorage.getItem("auth_token");
 }
@@ -13,7 +15,7 @@ function clearToken() {
   localStorage.removeItem("auth_user");
 }
 
-// --- Interfaces ---
+// --- Interfaces (الواجهات) ---
 
 export interface Permission {
   permissionId: string;
@@ -24,14 +26,14 @@ export interface Permission {
 export interface Group {
   groupId: number;
   groupName: string;
-  groupLevel?: number;
+  groupLevel?: string | number;
   permissions?: string[];
   permissionIds?: string[];
 }
 
 export interface Employee {
   employeeId: number;
-  userId?: number;        // <-- UserID من جدول Users (اللي بياخذه toggle-status)
+  userId?: number;
   firstName: string;
   familyName: string;
   fatherName: string;
@@ -45,14 +47,9 @@ export interface Employee {
   groupId: number;
   groupName?: string;
   userStatus: "Active" | "Inactive" | "Pending";
-  permissions?: string[];
-  createdBy?: string;
 }
 
-export interface LookupItem {
-  id: number;
-  name: string;
-}
+// --- Request Helper (مساعد الطلبات) ---
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
@@ -70,15 +67,17 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers,
   });
 
+  // معالجة عدم المصادقة أو انتهاء الجلسة
   if (res.status === 401) {
     clearToken();
-    if (window.location.pathname !== "/login") {
+    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
       window.location.href = "/login";
     }
     throw new Error("Unauthorized");
   }
 
-  if (res.status === 204 || (res.status === 200 && res.headers.get("content-length") === "0")) {
+  // معالجة الردود الفارغة (204 No Content)
+  if (res.status === 204 || res.headers.get("content-length") === "0") {
     return {} as T;
   }
 
@@ -86,15 +85,34 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   if (!text) return {} as T;
 
   try {
-    return JSON.parse(text);
-  } catch {
+    const data = JSON.parse(text);
+    if (!res.ok) {
+      // استخراج رسالة الخطأ من السيرفر ليعرضها الـ Toast لاحقاً
+      const errorMessage = data.message || data.error || "حدث خطأ في الطلب";
+      const error = new Error(errorMessage);
+      (error as any).response = { data };
+      throw error;
+    }
+    return data;
+  } catch (e) {
+    if (e instanceof Error) throw e;
     return text as unknown as T;
   }
 }
 
+// --- Exported APIs (تصدير الدوال) ---
+
 export const authApi = {
-  login: (data: { userName: string; password: string }) =>
-    request<any>("/Auth/login", { method: "POST", body: JSON.stringify(data) }),
+  login: (data: { userName: string; password: string; role: string }) =>
+    request<any>("/Auth/login", { 
+      method: "POST", 
+      body: JSON.stringify({
+        userName: data.userName,
+        password: data.password,
+        role: data.role // إضافة الحقل هنا ليتم إرساله للسيرفر
+      }) 
+    }),
+
 
   toggleStatus: (userId: number | string) =>
     request<any>(`/Auth/toggle-status/${userId}`, { method: "PUT" }),
@@ -106,69 +124,96 @@ export const authApi = {
 export const permissionApi = {
   getAll: () => request<Permission[]>("/Permission"),
   getById: (id: string) => request<Permission>(`/Permission/${id}`),
-  create: (data: { permissionName: string; displayName: string }) =>
-    request<any>("/Permission", { method: "POST", body: JSON.stringify(data) }),
-  update: (data: Permission) =>
-    request<any>("/Permission", { method: "PUT", body: JSON.stringify(data) }),
-  delete: (id: string) =>
-    request<any>(`/Permission/${id}`, { method: "DELETE" }),
 };
 
 export const groupApi = {
   getAll: () => request<Group[]>("/Group"),
-  getById: (id: number) => request<Group>(`/Group/${id}`),
+  getById: (id: number | string) => request<Group>(`/Group/${id}`),
   lookup: () => request<any[]>("/Group/lookup"),
-  create: (data: { groupName: string; groupLevel?: number; permissionIds?: string[] }) =>
+  create: (data: { groupName: string; groupLevel: string; permissionIds?: string[] }) =>
     request<any>("/Group", { method: "POST", body: JSON.stringify(data) }),
-  update: (data: { groupId: number; groupName: string; groupLevel?: number; permissionIds?: string[] }) =>
+  update: (data: { groupId: number; groupName: string; groupLevel: string; permissionIds?: string[] }) =>
     request<any>("/Group", { method: "PUT", body: JSON.stringify(data) }),
-  delete: (id: number) =>
+  delete: (id: number | string) =>
     request<any>(`/Group/${id}`, { method: "DELETE" }),
 };
 
 export const employeeApi = {
   getAll: () => request<Employee[]>("/Employee"),
   getById: (id: number) => request<Employee>(`/Employee/${id}`),
-
-  create: (data: Omit<Employee, "employeeId">) =>
+  create: (data: any) =>
     request<any>("/Employee", { method: "POST", body: JSON.stringify(data) }),
-
   update: (data: Employee) =>
     request<any>("/Employee", { method: "PUT", body: JSON.stringify(data) }),
-
   changeGroup: (employeeId: number, newGroupId: number) =>
-    request<any>(`/Employee/${employeeId}/change-group`, {
-      method: "PATCH",
-      body: JSON.stringify({ newGroupId }),
+    // ملاحظة: الـ EmployeeId يوضع في المسار (URL)
+    request<any>(`/Employee/${employeeId}/change-group`, { 
+      method: "PATCH", 
+      body: JSON.stringify({ 
+        newGroupId: newGroupId.toString() // السيرفر يتوقعه كـ string حسب التوثيق
+      }) 
     }),
-
   transferOwnership: (data: { newAdminId: number; Password: string }) =>
-    request<any>("/Employee/transfer-ownership", {
-      method: "POST",
-      body: JSON.stringify(data),
+    request<any>("/Employee/transfer-ownership", { 
+      method: "POST", 
+      body: JSON.stringify(data) 
     }),
 };
 
 export const lookupApi = {
   getAll: (endpoint: string) => request<any[]>(endpoint),
-
-  create: (endpoint: string, nameField: string, value: string) =>
+  create: (endpoint: string, fieldName: string, value: string) =>
     request<any>(endpoint, {
       method: "POST",
-      body: JSON.stringify({ [nameField]: value }),
+      body: JSON.stringify({ [fieldName]: value }),
     }),
-
-  delete: (endpoint: string, id: number) =>
-    request<any>(`${endpoint}/${id}`, { method: "DELETE" }),
-
-  update: (endpoint: string, idField: string, idValue: any, nameField: string, nameValue: string) =>
+  update: (endpoint: string, idField: string, idValue: number, fieldName: string, value: string) =>
     request<any>(endpoint, {
       method: "PUT",
-      body: JSON.stringify({
-        [idField]: idValue,
-        [nameField]: nameValue,
-      }),
+      body: JSON.stringify({ [idField]: idValue, [fieldName]: value }),
     }),
+  delete: (endpoint: string, id: number | string) =>
+    request<any>(`${endpoint}/${id}`, { method: "DELETE" }),
+};
+
+// --- Admin Dashboard APIs (إحصائيات لوحة التحكم) ---
+
+export const adminApi = {
+  getCards: () => 
+    request<any>("/Admin/cards"),
+    
+  getHomepageCards: () => 
+    request<any>("/Admin/homepage-cards"),
+    
+  getIncomeCards: () => 
+    request<any>("/Admin/income-cards"),
+    
+  getBooksByClass: () => 
+    request<any>("/Admin/books-by-class"),
+    
+  getTopSuppliers: () => 
+    request<any>("/Admin/top-suppliers"),
+    
+  getNewVsRemoved: () => 
+    request<any>("/Admin/new-vs-removed"),
+    
+  getMemberClassifications: () => 
+    request<any>("/Admin/member-classifications"),
+    
+  getMembersByCity: () => 
+    request<any>("/Admin/members-by-city"),
+    
+  getNewMembersGrowth: () => 
+    request<any>("/Admin/new-members-growth"),
+    
+  getBorrowsActivity: () => 
+    request<any>("/Admin/borrows-activity"),
+    
+  getLateBorrowsPercentage: () => 
+    request<any>("/Admin/late-borrows-percentage"),
+    
+  getTopBorrowers: () => 
+    request<any>("/Admin/top-borrowers"),
 };
 
 export { getToken, setToken, clearToken };

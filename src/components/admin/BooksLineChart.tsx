@@ -1,8 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 import { Line } from "react-chartjs-2";
-import {Chart as ChartJS,CategoryScale,LinearScale,PointElement,LineElement,Title, Tooltip,Legend,} from "chart.js";
+import { adminApi } from "@/lib/api"
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler // أضفت الـ Filler لضمان عمل الـ gradient والـ fill
+} from "chart.js";
 import { Card } from "@/components/ui/card";
-import type { Animations, InteractionModeMap } from 'chart.js';
+import type { InteractionModeMap } from 'chart.js';
 
 ChartJS.register(
   CategoryScale,
@@ -11,7 +22,8 @@ ChartJS.register(
   LineElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 );
 
 const BooksLineChart = () => {
@@ -23,8 +35,8 @@ const BooksLineChart = () => {
   const chartRef = useRef(null);
 
   useEffect(() => {
-    fetch("/api/Admin/new-vs-removed")
-      .then((res) => res.json())
+    // التعديل المطلوب: استخدام adminApi بدلاً من fetch اليدوي
+    adminApi.getNewVsRemoved()
       .then((apiData) => {
         const months = [
           "يناير","فبراير","مارس","أبريل","مايو","يونيو",
@@ -33,11 +45,11 @@ const BooksLineChart = () => {
 
         const labels = months;
         const addedData = months.map((_, index) => {
-          const monthData = apiData.find(item => item.monthNumber === index + 1);
+          const monthData = Array.isArray(apiData) ? apiData.find(item => item.monthNumber === index + 1) : null;
           return monthData ? monthData.newCount : 0;
         });
         const removedData = months.map((_, index) => {
-          const monthData = apiData.find(item => item.monthNumber === index + 1);
+          const monthData = Array.isArray(apiData) ? apiData.find(item => item.monthNumber === index + 1) : null;
           return monthData ? monthData.removedCount : 0;
         });
 
@@ -83,10 +95,12 @@ const BooksLineChart = () => {
       .catch((err) => console.error("Failed to fetch chart data:", err));
   }, []);
 
-  const options = {
+  const options: any = { // أضفت any هنا لتجنب مشاكل الـ Typescript مع الـ Animations المخصصة
     responsive: true,
+    maintainAspectRatio: false,
     plugins: {
       legend: {
+        rtl: true,
         labels: {
           font: { family: "Cairo", size: 12 },
         },
@@ -101,7 +115,7 @@ const BooksLineChart = () => {
         cornerRadius: 8,
         padding: 10,
         callbacks: {
-          label: function(context) {
+          label: function(context: any) {
             return `${context.dataset.label}: ${context.raw}`;
           },
         },
@@ -109,10 +123,10 @@ const BooksLineChart = () => {
         titleFont: { family: "Cairo" },
       },
     },
- interaction: {
-  mode: 'nearest' as keyof InteractionModeMap,
-  intersect: false,
-},
+    interaction: {
+      mode: 'nearest' as keyof InteractionModeMap,
+      intersect: false,
+    },
     scales: {
       x: {
         ticks: { font: { family: "Cairo", size: 10 } },
@@ -122,7 +136,7 @@ const BooksLineChart = () => {
         beginAtZero: true,
       },
     },
-    Animations: {
+    animations: { // ملاحظة: chart.js تستخدم animations بحروف صغيرة
       x: { duration: 1500, easing: 'easeOutQuart' },
       y: { duration: 1500, easing: 'easeOutQuart' },
       tension: { duration: 1200, easing: 'easeInOutCubic', from: 0.3, to: 0.4 }
@@ -130,7 +144,7 @@ const BooksLineChart = () => {
   };
 
   return (
-    <Card className="p-6">
+    <Card className="p-6" dir="rtl">
       <h3 className="text-base font-bold text-card-foreground text-right mb-4">
         الكتب المضافة vs المُخرجة (12 شهر)
       </h3>

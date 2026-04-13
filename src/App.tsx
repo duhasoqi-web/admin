@@ -14,6 +14,7 @@ import NotFound from "./pages/NotFound";
 import HomePage from "./pages/HomePage"
 import SelectManager from "./pages/Selected";
 
+
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,7 @@ const AppRoutes = () => (
     <Route path="/employees" element={<ProtectedRoute><Employees /></ProtectedRoute>} />
       <Route path="/homepage" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
           <Route path="/select" element={<ProtectedRoute><SelectManager /></ProtectedRoute>} />
+           
     <Route path="*" element={<NotFound />} />
   </Routes>
 );
